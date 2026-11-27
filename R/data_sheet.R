@@ -814,7 +814,19 @@ DataSheet <- R6::R6Class(
           return(out)
         }
       } else {
-        return(reshape2::melt(self$get_data_frame(include_hidden_columns = include_hidden_columns, use_current_filter = use_current_filter, filter_name = filter_name), ...))
+        curr_data <- self$get_data_frame(include_hidden_columns = include_hidden_columns, use_current_filter = use_current_filter, filter_name = filter_name)
+        out <- reshape2::melt(curr_data, ...)
+        # melt converts factor measure variables to character, losing the levels (and their order).
+        # Restore a factor, keeping the original level order, when all stacked columns were factors.
+        if("variable" %in% names(out) && "value" %in% names(out) && !is.factor(out$value)) {
+          measure_cols <- unique(as.character(out$variable))
+          measure_cols <- measure_cols[measure_cols %in% names(curr_data)]
+          if(length(measure_cols) > 0 && all(vapply(curr_data[measure_cols], is.factor, logical(1)))) {
+            all_levels <- unique(unlist(lapply(curr_data[measure_cols], levels), use.names = FALSE))
+            out$value <- factor(out$value, levels = all_levels)
+          }
+        }
+        return(out)
       }
     },
     
