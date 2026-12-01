@@ -287,6 +287,7 @@
 #'   \item{\code{summarise_data_levels(data_list, id_cols, variety_cols, trait_cols, positive_trait_suffixes, negative_trait_suffixes)}}{Summarise Tricot Data Levels for Multiple Datasets}
 #'   \item{\code{check_ID_data_level(data)}}{Check if the data is at the ID level.}
 #'   \item{\code{create_tricot_datasets(output_data_levels, id_level_data, id_col, data_trait_cols, carry_cols, traits, variety_cols, rank_values, prefix, good_suffixes, bad_suffixes, na_candidates)}}{Create and structure tricot data at multiple levels}
+#'   \item{\code{test(x)}}{Prints x.}
 #'   
 #'   \item{\code{check_key_exists(data_name, key_columns)}}{Checks for unique keys and adds a new one if needed}
 #'   \item{\code{get_dataframes_from_JSON_columns(data_name, json_cols, key_columns, carry_columns = NULL, remove_prefix = TRUE)}}{Extracts JSON columns into dataframes}
@@ -8735,6 +8736,17 @@ DataBook <- R6::R6Class("DataBook",
                                            col_names = key_columns,
                                            key_name = new_key)
                             }
+                          },
+                          
+                          #' Prints the value passed to it. Mainly useful for checking that the
+                          #' method is reachable and that arguments are passed through correctly.
+                          #'
+                          #' @param x Any R object to print. Defaults to `10`.
+                          #'
+                          #' @return Invisibly returns `x`'s printed output (`print()` returns its
+                          #'   argument invisibly), so the function is used for its side effect.
+                          test = function(x = 10){
+                            self$get_data_objects(data_name)$test(x=x)
                           },
                           
                           #' @description Extracts JSON columns into dataframes

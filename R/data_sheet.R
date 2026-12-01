@@ -238,6 +238,7 @@
 #'   \item{\code{get_gtcol_names(data_name, table_name)}}{Retrieve the GT column names of a table in a data frame.}
 #'   \item{\code{set_tricot_types(types, overwrite)}}{Sets the tricot types for columns in the data.}
 #'   \item{\code{get_tricot_column_name(col_name)}}{Gets the tricot column name from the data.}
+#'   \item{\code{test(x)}}{Prints x.}
 #'   \item{\code{is_tricot_data()}}{Checks if the data is defined as tricot.}
 #'   \item{\code{get_column_tricot_type(col_name, attr_name)}}{Retrieve the tricot type attribute for a specific column.}
 #'   
@@ -6389,6 +6390,17 @@ DataSheet <- R6::R6Class(
         message(paste(col_name, "column not found in the data."))
         return(NULL)
       }
+    },
+    
+    #' Prints the value passed to it. Mainly useful for checking that the
+    #' method is reachable and that arguments are passed through correctly.
+    #'
+    #' @param x Any R object to print. Defaults to `10`.
+    #'
+    #' @return Invisibly returns `x`'s printed output (`print()` returns its
+    #'   argument invisibly), so the function is used for its side effect.
+    test = function(x = 10){
+      print(x)
     },
     
     #' @description
