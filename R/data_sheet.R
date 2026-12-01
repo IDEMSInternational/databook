@@ -1083,32 +1083,41 @@ DataSheet <- R6::R6Class(
       previous_length = self$get_column_count()
       if(adjacent_column != "" && !adjacent_column %in% self$get_column_names()) stop(adjacent_column, "not found in the data")
       
-      new_col_names <- c()
-      for(i in 1:num_cols) {
+      # Build all the new columns first and add them in a single assignment.
+      # Adding them one at a time re-copies the data frame and re-reads the column names for every column,
+      # which becomes very slow when many columns are added (e.g. pasting a long list of columns).
+      df_length <- self$get_data_frame_length()
+      existing_names <- names(private$data)
+      new_cols <- vector("list", num_cols)
+      new_col_names <- character(num_cols)
+      for(i in seq_len(num_cols)) {
         if(num_cols == 1) {
           curr_col = col_data
         }
         else curr_col = col_data[,i]
         if(is.matrix(curr_col) || is.data.frame(curr_col)) curr_col = curr_col[,1]
-        if(self$get_data_frame_length() %% length(curr_col) != 0) {
+        if(df_length %% length(curr_col) != 0) {
           if(require_correct_length) stop("Length of new column must be divisible by the length of the data frame")
-          else curr_col <- rep(curr_col, length.out = self$get_data_frame_length())
+          else curr_col <- rep(curr_col, length.out = df_length)
         }
-        print(use_col_name_as_prefix)
-        if(use_col_name_as_prefix) curr_col_name = self$get_next_default_column_name(col_name)
+        if(use_col_name_as_prefix) curr_col_name = instatExtras::next_default_item(prefix = col_name, existing_names = existing_names)
         else curr_col_name = col_name[i]
-        
+
         curr_col_name <- make.names(iconv(curr_col_name, to = "ASCII//TRANSLIT", sub = "."))
-        new_col_names <- c(new_col_names, curr_col_name)
-        if(curr_col_name %in% self$get_column_names()) {
+        new_col_names[i] <- curr_col_name
+        if(curr_col_name %in% existing_names) {
           message(paste("A column named", curr_col_name, "already exists. The column will be replaced in the data"))
           self$append_to_changes(list(Replaced_col, curr_col_name))
           replaced <- TRUE
         }
-        else self$append_to_changes(list(Added_col, curr_col_name))
-        private$data[[curr_col_name]] <- curr_col
-        self$data_changed <- TRUE
+        else {
+          self$append_to_changes(list(Added_col, curr_col_name))
+          existing_names <- c(existing_names, curr_col_name)
+        }
+        new_cols[[i]] <- curr_col
       }
+      for(i in seq_len(num_cols)) private$data[[new_col_names[i]]] <- new_cols[[i]]
+      self$data_changed <- TRUE
       self$add_defaults_variables_metadata(new_col_names)
       
       # If replacing existing columns and not repositioning them, or before and adjacent_column column positioning parameters are missing
@@ -1127,7 +1136,6 @@ DataSheet <- R6::R6Class(
       temp_all_col_names <- replace(self$get_column_names(use_current_column_selection = FALSE), self$get_column_names(use_current_column_selection = FALSE) %in% new_col_names, "")
       # Append the newly added column names after the set position
       new_col_names_order <- append(temp_all_col_names, new_col_names, adjacent_position)
-      print(new_col_names_order)
       # Remove all empty characters placeholders to get final reordered column names
       new_col_names_order <- new_col_names_order[! new_col_names_order == ""]
       # Only do reordering if the column names order differ
@@ -1878,21 +1886,23 @@ DataSheet <- R6::R6Class(
     #'
     #' @param column_names Character vector, the names of the columns.
     add_defaults_variables_metadata = function(column_names) {
+      if(!all(column_names %in% names(private$data))) stop("Not all of ", paste(column_names, collapse = ","), " found in data.")
       for(column in column_names) {
-        self$append_to_variables_metadata(column, name_label, column)
-        if(!self$is_variables_metadata(is_hidden_label, column)) {
-          self$append_to_variables_metadata(column, property = is_hidden_label, new_val = FALSE)
+        # Work on the column directly and assign it back once, rather than going through
+        # get_data_frame() / append_to_variables_metadata() for every property (very slow for many columns).
+        x <- private$data[[column]]
+        attr(x, name_label) <- column
+        if(is.null(attr(x, is_hidden_label))) attr(x, is_hidden_label) <- FALSE
+        if(is.null(attr(x, label_label))) attr(x, label_label) <- ""
+        if(is.null(attr(x, scientific_label))) attr(x, scientific_label) <- FALSE
+        curr_signif <- attr(x, signif_figures_label)
+        if(is.null(curr_signif) || anyNA(curr_signif)) {
+          attr(x, signif_figures_label) <- instatExtras::get_default_significant_figures(x)
         }
-        if(!self$is_variables_metadata(label_label, column)) {
-          self$append_to_variables_metadata(column, label_label, "")
-        }
-        if(!self$is_variables_metadata(scientific_label, column)) {
-          self$append_to_variables_metadata(column, scientific_label, FALSE)
-        }
-        if(!self$is_variables_metadata(signif_figures_label, column) || is.na(self$get_variables_metadata(property = signif_figures_label, column = column))) {
-          self$append_to_variables_metadata(column, signif_figures_label, instatExtras::get_default_significant_figures(self$get_columns_from_data(column, use_current_filter = FALSE, use_column_selection = FALSE)))
-        }
-        if(self$is_variables_metadata(labels_label, column)) {
+        private$data[[column]] <- x
+        self$variables_metadata_changed <- TRUE
+        self$data_changed <- TRUE
+        if(!is.null(attr(x, labels_label))) {
           curr_labels <- self$get_variables_metadata(property = labels_label, column = column, direct_from_attributes = TRUE)
           if(!is.numeric(curr_labels)) {
             numeric_labs <- as.numeric(curr_labels)
