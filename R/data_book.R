@@ -967,7 +967,8 @@ DataBook <- R6::R6Class("DataBook",
                           #' @param stack_data A boolean to stack data (default: FALSE).
                           #' @param include_hidden_columns A boolean to include hidden columns (default: TRUE).
                           #' @param use_current_filter A boolean to apply the current filter (default: TRUE).
-                          #' @param ... Additional arguments passed to other methods.
+                          #' @param ... Additional arguments passed to other methods. With \code{stack_data = TRUE}, this includes
+                          #' \code{use_labels_as_variable = TRUE} to use variable labels rather than column names in the stacked \code{variable} column.
                           get_data_frame = function(data_name, convert_to_character = FALSE, stack_data = FALSE, 
                                                     include_hidden_columns = TRUE, use_current_filter = TRUE, ...) {
                             if (!stack_data) {
