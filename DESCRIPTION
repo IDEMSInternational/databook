@@ -1,14 +1,15 @@
 Package: databook
 Title: A set of the `data_book` functions used in R-Instat
-Version: 0.1.660
+Version: 0.1.661
 Authors@R: c(
     person("Danny", "Parsons", , role = "aut"),
-    person("Lily", "Clements", , "lily@idems.international", role = "cre"))
+    person("Lily", "Clements", , "lily@idems.international", role = "cre"),
+    person("Amsale", "Ejigu", , "amsalework.ejigu@idems.international", role = "aut"),
+    person("James Kaleli", "Musyoka", , "jkmusyoka@idems.international", role = "aut"))
 Description: This package provides tools for managing and manipulating data frames. It includes functions for renaming columns, setting hidden and protected columns, applying filters, and managing row and column selections. The package also supports adding metadata, creating custom objects, and generating graphs, making it a versatile tool for data analysis and visualisation.
 License: LGPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 Imports: 
     chillR,
     circular,
@@ -56,3 +57,4 @@ Depends:
     R (>= 2.10)
 LazyData: true
 LazyDataCompression: xz
+Config/roxygen2/version: 8.1.1

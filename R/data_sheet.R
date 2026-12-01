@@ -62,7 +62,7 @@
 #'   \item{\code{get_scalar_names(as_list = FALSE, excluded_items = c(), ...)}}{Get the names of the scalars.}
 #'   \item{\code{get_scalar_value(scalar_name)}}{Retrieve the value of a specific scalar by name.}
 #'   \item{\code{add_scalar(scalar_name = "", scalar_value)}}{Add a scalar to the scalars property. Replaces an existing scalar if one with the same name already exists.}
-#'   \item{\code{get_data_frame(convert_to_character, include_hidden_columns, use_current_filter, use_column_selection, filter_name, column_selection_name, stack_data, remove_attr, retain_attr, max_cols, max_rows, drop_unused_filter_levels, start_row, start_col, ...)}}{Get the data frame with various options for filtering, column selection, and attribute handling.}
+#'   \item{\code{get_data_frame(convert_to_character, include_hidden_columns, use_current_filter, use_column_selection, filter_name, column_selection_name, stack_data, remove_attr, retain_attr, max_cols, max_rows, drop_unused_filter_levels, start_row, start_col, use_labels_as_variable, ...)}}{Get the data frame with various options for filtering, column selection, and attribute handling.}
 #'   \item{\code{get_variables_metadata(data_type, convert_to_character, property, column, error_if_no_property, direct_from_attributes, use_column_selection)}}{Get the metadata for the variables in the data frame.}
 #'   \item{\code{get_column_data_types(columns)}}{Get the data types of the specified columns.}
 #'   \item{\code{get_column_labels(columns)}}{Get the labels of the specified columns.}
@@ -686,9 +686,12 @@ DataSheet <- R6::R6Class(
     #' @param drop_unused_filter_levels Logical, if TRUE drops unused levels from factors in the filtered data.
     #' @param start_row Numeric, specifies the starting row for the output.
     #' @param start_col Numeric, specifies the starting column for the output.
+    #' @param use_labels_as_variable Logical, if TRUE and \code{stack_data = TRUE}, the values of the
+    #' stacked \code{variable} column are the variable labels (falling back to the column name when
+    #' a column has no label) instead of the column names. Useful for plot legends.
     #' @param ... Additional arguments passed to internal functions.
     #' @return A data frame with the specified options applied.
-    get_data_frame = function(convert_to_character = FALSE, include_hidden_columns = TRUE, use_current_filter = TRUE, use_column_selection = TRUE, filter_name = "", column_selection_name = "", stack_data = FALSE, remove_attr = FALSE, retain_attr = FALSE, max_cols, max_rows, drop_unused_filter_levels = FALSE, start_row, start_col, ...) {
+    get_data_frame = function(convert_to_character = FALSE, include_hidden_columns = TRUE, use_current_filter = TRUE, use_column_selection = TRUE, filter_name = "", column_selection_name = "", stack_data = FALSE, remove_attr = FALSE, retain_attr = FALSE, max_cols, max_rows, drop_unused_filter_levels = FALSE, start_row, start_col, use_labels_as_variable = FALSE, ...) {
       if(!stack_data) {
         if(!include_hidden_columns && self$is_variables_metadata(is_hidden_label)) {
           hidden <- self$get_variables_metadata(property = is_hidden_label)
@@ -826,11 +829,22 @@ DataSheet <- R6::R6Class(
             out$value <- factor(out$value, levels = all_levels)
           }
         }
+        if(use_labels_as_variable && "variable" %in% names(out)) {
+          var_names <- levels(factor(out$variable))
+          if(is.factor(out$variable)) var_names <- levels(out$variable)
+          var_labels <- vapply(var_names, function(nm) {
+            lab <- if(nm %in% names(private$data)) attr(private$data[[nm]], label_label) else NULL
+            if(is.null(lab) || length(lab) != 1 || is.na(lab) || lab == "") nm else as.character(lab)
+          }, character(1))
+          # Labels may not be unique, so make them unique to avoid merging variables.
+          var_labels <- make.unique(unname(var_labels), sep = " ")
+          out$variable <- factor(as.character(out$variable), levels = var_names, labels = var_labels)
+        }
         return(out)
       }
     },
-    
-    #' @description 
+
+    #' @description
     #' Get the metadata for the variables in the data frame.
     #' @param data_type Character, the data type to filter by. Default is "all".
     #' @param convert_to_character Logical, if TRUE converts the metadata to character format.
