@@ -1740,18 +1740,47 @@ DataSheet <- R6::R6Class(
       }#end outer for loop
       
       #replace values in the selected columns
+      #This is done with one vectorised assignment per column and a single undo snapshot.
+      #Calling replace_value_in_data() once per cell saved a full copy of the data for every
+      #pasted cell, which was extremely slow for large pastes.
+
+      #rows are matched against the row names, as replace_value_in_data() does
+      rows_to_replace <- c(start_row_pos : (start_row_pos + nrow(clip_tbl) - 1 ))
+      row_index <- match(as.character(rows_to_replace), row.names(current_tbl))
+      if(anyNA(row_index)) stop("Not all rows found in the data.")
+      #only replace the rows that are in the current filter
+      if(self$filter_applied()) {
+        in_filter <- self$current_filter[row_index]
+        in_filter[is.na(in_filter)] <- FALSE
+      } else {
+        in_filter <- rep(TRUE, length(row_index))
+      }
+
+      #check all the new values first, so that nothing is changed if any column is invalid
+      all_new_values <- vector("list", length(col_names))
       for(index in seq_along(col_names)){
-        #set the row positions and the values
-        rows_to_replace <- c(start_row_pos : (start_row_pos + nrow(clip_tbl) - 1 ))
         new_values <- clip_tbl[,index]
-        
-        # Replace the old values with new values
-        for (i in seq_along(new_values)) {
-          # Replace each value one by one
-          self$replace_value_in_data(col_names = col_names[index], rows = rows_to_replace[i], new_value = new_values[i])
+        col_data <- current_tbl[, col_names[index]]
+        if(is.numeric(col_data) && !is.factor(col_data)) {
+          if(!all(is.na(new_values)) && !is.numeric(new_values)) stop(col_names[index], " is a numeric/integer column. new_value must be of the same type")
+          if(is.integer(col_data) && any(new_values %% 1 != 0, na.rm = TRUE)) stop(col_names[index], " is an integer column. new_value must be an integer")
+        } else if(is.character(col_data)) {
+          new_values <- as.character(new_values)
         }
-        
-        #rename header if first row of clip data is header. 
+        all_new_values[[index]] <- new_values
+      }
+
+      self$save_state_to_undo_history()
+      for(index in seq_along(col_names)){
+        new_values <- all_new_values[[index]]
+        if(any(in_filter)) {
+          private$data[[col_names[index]]][row_index[in_filter]] <- new_values[in_filter]
+        }
+        self$append_to_changes(list(Replaced_value, col_names[index]))
+        self$data_changed <- TRUE
+        self$variables_metadata_changed <- TRUE
+
+        #rename header if first row of clip data is header.
         if(first_clip_row_is_header){
           self$rename_column_in_data(curr_col_name = col_names[index], new_col_name = colnames(clip_tbl)[index]) 
         }
